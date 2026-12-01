@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="渡独ToDo">
+<meta name="theme-color" content="#1e3a5f">
+<title>ドレスデン赴任 To Do</title>
+<style>
+:root{
+  --bg:#f3f5f8; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb;
+  --navy:#1e3a5f; --red:#dc2626; --orange:#ea8a00; --green:#16a34a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
+  font-size:15px;-webkit-text-size-adjust:100%}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:780px;margin:0 auto;padding:0 12px 80px}
+
+/* header */
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 0 12px}
+header .in{max-width:780px;margin:0 auto;padding:0 12px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1;line-height:1.3}
+header h1 small{display:block;font-size:12px;font-weight:400;opacity:.85;margin-top:2px}
+.hbtn{background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:8px 10px;font-size:14px;white-space:nowrap}
+.sync{display:inline-flex;align-items:center;gap:5px;font-size:11px;opacity:.9}
+.sync i{width:8px;height:8px;border-radius:50%;background:#9ca3af;display:inline-block}
+.sync.ok i{background:#4ade80}.sync.err i{background:#f87171}.sync.wait i{background:#fbbf24}
+
+/* card */
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:12px}
+
+/* dashboard */
+.dash-h{display:flex;align-items:center;gap:8px;padding:12px 14px;width:100%;text-align:left}
+.dash-h b{font-size:15px;flex:1}
+.dash-h .warn{color:var(--red);font-size:12px;font-weight:600}
+.dash-h .tg{font-size:12px;color:var(--sub);background:#f1f5f9;border-radius:8px;padding:4px 8px}
+.dash-b{border-top:1px solid var(--line);padding:4px 6px 8px}
+.dash-b .empty{padding:14px}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px}
+.fchip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;font-size:13px}
+.fchip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.filters select{border:1px solid var(--line);border-radius:20px;padding:5px 8px;font-size:13px;background:#fff;max-width:170px}
+.filters label{font-size:13px;display:flex;align-items:center;gap:4px;color:var(--sub)}
+.overall{margin-left:auto;font-size:12px;color:var(--sub)}
+
+/* tabs */
+.tabwrap{position:relative}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-padding:0 40px;cursor:grab;user-select:none;-webkit-user-select:none}
+.tarrow{position:absolute;top:12px;bottom:6px;width:34px;z-index:2;font-size:26px;color:#475569;display:none;align-items:center;justify-content:center}
+.tarrow.l{left:-2px;background:linear-gradient(90deg,var(--bg) 55%,rgba(243,245,248,0))}
+.tarrow.r{right:-2px;background:linear-gradient(270deg,var(--bg) 55%,rgba(243,245,248,0))}
+.tarrow.show{display:flex}
+.tabs::-webkit-scrollbar{display:none}
+.tabbtn{flex:0 0 auto;min-width:104px;max-width:170px;background:#fff;border-radius:12px;padding:8px 10px 8px;text-align:left;
+  border-top:4px solid var(--c);box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.tabbtn .tn{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabbtn .tc{display:block;font-size:11px;color:var(--sub);margin:2px 0 5px}
+.tabbtn .tb{display:block;height:5px;border-radius:3px;background:#e5e7eb;overflow:hidden}
+.tabbtn .tb i{display:block;height:100%;background:var(--c)}
+.tabbtn.on{background:var(--c);color:var(--fg)}
+.tabbtn.on .tc{color:var(--fg);opacity:.85}
+.tabbtn.on .tb{background:rgba(255,255,255,.4)}
+.tabbtn.on .tb i{background:var(--fg)}
+.tabadd{flex:0 0 auto;width:48px;background:#fff;border-radius:12px;font-size:22px;color:var(--sub);box-shadow:0 1px 3px rgba(0,0,0,.07)}
+
+/* panel */
+.panel{border-top:4px solid var(--c)}
+.phead{display:flex;align-items:center;gap:8px;padding:12px 14px 4px;flex-wrap:wrap}
+.ptitle{font-size:17px;font-weight:700;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.ptitle .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:0 0 auto}
+.pbtns{display:flex;gap:6px}
+.sbtn{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fff}
+.sbtn.on{background:#fef3c7;border-color:#f59e0b}
+.pprog{display:flex;align-items:center;gap:10px;padding:6px 14px 10px;font-size:12px;color:var(--sub)}
+.bar{flex:1;height:10px;background:#e5e7eb;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);border-radius:6px;transition:width .3s}
+.tlist{padding:0 6px 6px}
+.empty{color:var(--sub);text-align:center;padding:22px;font-size:14px}
+.addrow{display:flex;gap:8px;padding:10px 12px 14px;border-top:1px solid var(--line)}
+.addrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;background:#fafafa}
+.pbtn{background:var(--navy);color:#fff;border-radius:10px;padding:9px 16px;font-weight:600;white-space:nowrap;flex-shrink:0}
+
+/* task */
+.task{border-radius:10px}
+.trow{display:flex;align-items:flex-start;gap:6px;padding:9px 6px;border-bottom:1px solid #f1f2f4}
+.task.ghost>.trow{opacity:.45}
+.twisty{width:20px;flex:0 0 20px;color:var(--sub);font-size:12px;padding-top:3px;text-align:center}
+.tw-sp{width:20px;flex:0 0 20px}
+.chk input{width:21px;height:21px;margin:1px 0 0;accent-color:var(--c,#1e3a5f)}
+.step{flex:0 0 auto;min-width:20px;height:20px;border-radius:10px;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;margin-top:1px;padding:0 5px}
+.tmain{flex:1;min-width:0;cursor:pointer}
+.ttitle{font-size:15px;line-height:1.4;word-break:break-word}
+.task.done>.trow .ttitle{text-decoration:line-through;color:var(--sub)}
+.next{font-size:10px;background:#4338ca;color:#fff;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:2px}
+.kv{display:grid;grid-template-columns:18px minmax(0,1fr);gap:3px 6px;margin-top:6px;font-size:12.5px;color:var(--sub);align-items:center;line-height:1.45}
+.kv .ic{font-size:12px;text-align:center;line-height:1}
+.kvv{min-width:0}
+.due{font-weight:600;color:#475569}
+.due.over{color:var(--red)}
+.due.today{color:#c2410c}
+.due.soon{color:#b45309}
+.task.done .due{color:#9ca3af;font-weight:400}
+.avs{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}
+.av{display:inline-flex;align-items:center;height:21px;padding:0 9px;border-radius:11px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.tabname{display:inline-flex;align-items:center;gap:5px}
+.tabname i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.lnk{color:#2563eb;font-size:12.5px;padding:0;text-align:left}
+.url{color:#2563eb;text-decoration:none;word-break:break-all}
+.sep{color:#cbd5e1;margin:0 4px}
+.memo{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kids{margin-left:26px;border-left:2px solid var(--c,#cbd5e1);padding-left:4px}
+.ord{display:flex;flex-direction:column;gap:2px}
+.ord button{background:#f1f5f9;border-radius:6px;width:30px;height:22px;font-size:11px}
+
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+#modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:640px){#modal{align-items:center}.sheet{border-radius:18px}}
+.sheet h2{font-size:17px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.sheet h2 .x{margin-left:auto;font-size:22px;color:var(--sub);padding:0 6px}
+.fld{margin-bottom:13px}
+.fld>label,.fld>.lb{display:block;font-size:12px;color:var(--sub);font-weight:600;margin-bottom:5px}
+.fld input[type=text],.fld input[type=date],.fld select,.fld textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fafafa}
+.fld textarea{min-height:70px;resize:vertical}
+.fld .hint{font-size:11px;color:var(--sub);margin-top:4px}
+.row2{display:flex;gap:8px;align-items:center}
+.pchips{display:flex;gap:6px;flex-wrap:wrap}
+.pchip{border:2px solid var(--pc);color:var(--pc);border-radius:20px;padding:5px 13px;font-weight:600;background:#fff}
+.pchip.on{background:var(--pc);color:#fff}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.sw.on{box-shadow:0 0 0 3px var(--text)}
+.swatches input[type=color]{width:40px;height:34px;border:none;background:none;padding:0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btns .grow{flex:1}
+.gbtn{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:#fff;white-space:nowrap;flex-shrink:0}
+.dbtn{color:var(--red);border:1px solid #fecaca;border-radius:10px;padding:9px 13px;background:#fff}
+.sec{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.sec h3{font-size:14px;margin:0 0 8px}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f2f4}
+.mrow .tmain{font-size:14px}
+.keybox{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f1f5f9;border-radius:8px;padding:8px;word-break:break-all}
+.note{font-size:12px;color:var(--sub);line-height:1.6}
+.banner{background:#fff7ed;color:#9a3412;border-radius:10px;padding:8px 12px;font-size:12px;margin-top:10px;line-height:1.5}
+#dialog{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;z-index:70;padding:20px}
+#dialog.open{display:flex}
+.dbox{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.dmsg{font-size:15px;line-height:1.6}
+.dbox input{width:100%;margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fafafa}
+.dsolid{background:var(--red);color:#fff;border-radius:10px;padding:9px 16px;font-weight:600;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;
+  padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;max-width:90vw}
+#toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1 id="htitle">🇩🇪 ドレスデン赴任 To Do<small id="hsub"></small></h1>
+  <span class="sync" id="sync"><i></i><span></span></span>
+  <button class="hbtn" data-act="share" id="shareBtn" style="display:none">共有</button>
+  <button class="hbtn" data-act="settings">⚙</button>
+</div></header>
+
+<div class="wrap">
+  <div id="banner"></div>
+  <section class="card" id="dash"></section>
+  <section class="card" id="filters"></section>
+  <div class="tabwrap">
+    <button class="tarrow l" id="tabL" data-act="tabscroll" data-d="-1" aria-label="左へ">‹</button>
+    <nav class="tabs" id="tabs"></nav>
+    <button class="tarrow r" id="tabR" data-act="tabscroll" data-d="1" aria-label="右へ">›</button>
+  </div>
+  <section class="card" id="panel"></section>
+</div>
+<div id="modal"></div>
+<div id="dialog"></div>
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   Firebase 設定
+   新しい Firebase プロジェクトの設定値をここに貼り付けてください。
+   空のままだと「この端末のみ保存」モードで動作します。
+   ========================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBm8OmaMMOLEPL5qjDKRvX0XXKtJOFists",
+  authDomain: "dresden-todo.firebaseapp.com",
+  databaseURL: "https://dresden-todo-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "dresden-todo",
+  storageBucket: "dresden-todo.firebasestorage.app",
+  messagingSenderId: "782383530083",
+  appId: "1:782383530083:web:ef74733029b8ba1e69b856"
+};
+
+/* ---------- 定数 ---------- */
+const PEOPLE = [
+  {id:'papa',   name:'パパ',   ini:'パ', color:'#2563eb', bg:'#E6F1FB', fg:'#0C447C'},
+  {id:'mama',   name:'ママ',   ini:'マ', color:'#db2777', bg:'#FBEAF0', fg:'#72243E'},
+  {id:'daichi', name:'だいち', ini:'だ', color:'#16a34a', bg:'#EAF3DE', fg:'#27500A'},
+  {id:'natsume',name:'なつめ', ini:'な', color:'#ea8a00', bg:'#FAEEDA', fg:'#633806'}
+];
+const PRESET_PLACES = ['市役所','会社','税務署','年金事務所','銀行','証券会社','学校','病院','郵便局','ドイツ大使館','警察署・免許センター','オンライン'];
+const TAB_COLORS = ['#3b82f6','#8b5cf6','#10b981','#f59e0b','#14b8a6','#ef4444','#ec4899','#64748b','#0ea5e9','#84cc16'];
+const LS_STATE='dresdenTodo.state', LS_CACHE='dresdenTodo.cache', LS_KEY='dresdenTodo.key', LS_UI='dresdenTodo.ui';
+
+/* ---------- 状態 ---------- */
+let state = {tabs:{}, tasks:{}, groups:{}, settings:{}};
+let ui = {currentTab:null, filterPerson:'all', filterPlace:'', hideDone:false, reorder:false, dashOpen:true, collapsed:{}};
+let mode = 'local', dbRef = null, listKey = null;
+
+/* ---------- ユーティリティ ---------- */
+const $ = s => document.querySelector(s);
+let _seq = 0;
+const uid = () => Date.now().toString(36) + (_seq++).toString(36) + Math.random().toString(36).slice(2,7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean = o => JSON.parse(JSON.stringify(o));
+const fmtD = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayStr = () => fmtD(new Date());
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const daysUntil = s => Math.round((parseD(s) - parseD(todayStr())) / 86400000);
+function dueInfo(s){
+  const n = daysUntil(s), d = parseD(s), wd = '日月火水木金土'[d.getDay()];
+  const yr = d.getFullYear() !== new Date().getFullYear() ? d.getFullYear()+'/' : '';
+  const base = `${yr}${d.getMonth()+1}/${d.getDate()}(${wd})`;
+  if(n < 0)   return {base, rel:`${-n}日超過`, cls:'over'};
+  if(n === 0) return {base, rel:'今日', cls:'today'};
+  if(n <= 7)  return {base, rel:`あと${n}日`, cls:'soon'};
+  return {base, rel:`あと${n}日`, cls:'later'};
+}
+function textOn(hex){
+  const h = (hex||'#888888').replace('#','');
+  const r=parseInt(h.substr(0,2),16), g=parseInt(h.substr(2,2),16), b=parseInt(h.substr(4,2),16);
+  return (r*299+g*587+b*114)/1000 > 165 ? '#1f2937' : '#ffffff';
+}
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
+const person = id => PEOPLE.find(p=>p.id===id);
+
+/* ---------- データアクセス ---------- */
+const byOrder = (a,b) => (a.order??0)-(b.order??0);
+const byDue = (a,b) => (a.due||'9999') < (b.due||'9999') ? -1 : (a.due||'9999') > (b.due||'9999') ? 1 : byOrder(a,b);
+const tabsSorted = () => Object.values(state.tabs).sort(byOrder);
+const allTasks = () => Object.values(state.tasks);
+function childrenOf(pid, tabId){
+  return allTasks().filter(t => pid ? t.parentId===pid : (!t.parentId && t.tabId===tabId)).sort(byOrder);
+}
+function descendants(id){
+  const out=[]; const walk = p => childrenOf(p).forEach(c => { out.push(c); walk(c.id); });
+  walk(id); return out;
+}
+function nextOrder(pid, tabId){
+  const sib = childrenOf(pid, tabId); return sib.length ? Math.max(...sib.map(s=>s.order||0)) + 10 : 10;
+}
+function tabProgress(tabId){
+  const ts = allTasks().filter(t=>t.tabId===tabId);
+  return {d: ts.filter(t=>t.done).length, n: ts.length};
+}
+function flattenTab(tabId){
+  const out=[]; const walk=(pid,depth)=>childrenOf(pid,tabId).forEach(t=>{out.push({t,depth}); walk(t.id,depth+1);});
+  walk(null,0); return out;
+}
+function usedPlaces(){ return [...new Set(allTasks().map(t=>t.place).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja')); }
+function normalize(v){
+  v = v || {};
+  const s = {tabs:v.tabs||{}, tasks:v.tasks||{}, groups:v.groups||{}, settings:v.settings||{}};
+  for(const t of Object.values(s.tasks)){ t.assignees = Array.isArray(t.assignees) ? t.assignees.filter(Boolean) : Object.values(t.assignees||{}); }
+  return s;
+}
+
+/* ---------- 保存 ---------- */
+function setPath(obj, path, val){
+  const ks = path.split('/'); let o = obj;
+  for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null || typeof o[ks[i]]!=='object') o[ks[i]]={}; o=o[ks[i]]; }
+  const k = ks[ks.length-1];
+  if(val===null || val===undefined) delete o[k]; else o[k] = val;
+}
+function commit(updates){
+  for(const [p,v] of Object.entries(updates)) setPath(state, p, v===null?null:clean(v));
+  if(mode==='firebase' && dbRef){
+    const u={}; for(const [p,v] of Object.entries(updates)) u[p] = v===null?null:clean(v);
+    dbRef.update(u).catch(e=>toast('保存に失敗しました: '+e.message));
+    localStorage.setItem(LS_CACHE, JSON.stringify(state));
+  } else saveLocal();
+  render();
+}
+function replaceAll(newState){
+  state = normalize(newState);
+  if(mode==='firebase' && dbRef) dbRef.set(clean(state)); else saveLocal();
+  render();
+}
+function saveLocal(){ localStorage.setItem(LS_STATE, JSON.stringify(state)); }
+function saveUI(){ const {reorder, ...rest} = ui; localStorage.setItem(LS_UI, JSON.stringify(rest)); }
+function loadUI(){ try{ Object.assign(ui, JSON.parse(localStorage.getItem(LS_UI)||'{}')); }catch(e){} ui.reorder=false; }
+
+/* ---------- 初期データ（渡独タスクの雛形） ---------- */
+function seedState(){
+  const s = {tabs:{}, tasks:{}, groups:{}, settings:{departure:''}};
+  const now = Date.now(); let tOrder=0, o=0;
+  const tab = (name,color) => { const id=uid(); s.tabs[id]={id,name,color,order:(tOrder+=10)}; return id; };
+  const grp = name => { const id=uid(); s.groups[id]={id,name,createdAt:now}; return id; };
+  const task = (tabId,title,opt={}) => {
+    const id=uid();
+    s.tasks[id] = {id, tabId, parentId:opt.parent||null, title, done:false, assignees:opt.who||[], due:opt.due||'',
+      place:opt.place||'', url:opt.url||'', memo:opt.memo||'', groupId:opt.group||'', order:(o+=10), createdAt:now};
+    return id;
+  };
+  const gVisa  = grp('ビザ・滞在許可まわり');
+  const gMoney = grp('出国前に必ず（お金）');
+
+  const A = tab('役所・行政','#3b82f6');
+  const city = task(A,'市役所でまとめて手続き',{who:['papa','mama'],due:'2027-01-08',place:'市役所',memo:'海外転出届は出国予定日のおおむね14日前から届出可。本人確認書類・マイナンバーカードを持参。'});
+  task(A,'海外転出届を提出',{parent:city,who:['papa'],place:'市役所'});
+  task(A,'マイナンバーカード 国外転出後の継続利用の手続き',{parent:city,who:['papa','mama'],place:'市役所',memo:'家族全員分。'});
+  task(A,'児童手当の受給資格消滅の届出',{parent:city,who:['mama'],place:'市役所'});
+  task(A,'印鑑登録の廃止を確認',{parent:city,who:['papa','mama'],place:'市役所',memo:'転出届で自動的に廃止される扱いか窓口で確認。'});
+  task(A,'住民税の扱いを確認（1月1日時点の住所で課税）',{who:['papa'],due:'2026-12-18',place:'市役所',memo:'1月1日に住民登録があると翌年度も課税対象。出国日・転出届のタイミングを会社と確認。'});
+  task(A,'ママの年金（第3号）海外特例の届出',{who:['mama'],due:'2026-12-25',place:'会社',memo:'海外赴任に同行する家族は国内居住要件の例外。会社経由で届出。'});
+
+  const B = tab('会社・ビザ','#8b5cf6');
+  task(B,'赴任条件・福利厚生パッケージの最終確認',{who:['papa'],due:'2026-12-11',place:'会社'});
+  task(B,'ドイツ滞在許可（就労）の書類準備',{who:['papa'],due:'2026-12-18',place:'会社',group:gVisa,memo:'会社・ビザ代行と必要書類を確認。家族分も。'});
+  task(B,'家族の滞在許可用書類（戸籍謄本・翻訳など）',{who:['mama'],due:'2026-12-15',place:'市役所',group:gVisa});
+  task(B,'赴任前健康診断',{who:['papa'],due:'2026-12-18',place:'病院'});
+  task(B,'海外医療保険・旅行保険の加入確認',{who:['papa'],due:'2026-12-25',place:'会社'});
+
+  const C = tab('お金・税金','#10b981');
+  task(C,'証券会社に NISA 継続適用（出国）の届出',{who:['papa'],due:'2026-12-25',place:'証券会社',group:gMoney,memo:'出国前に提出しないと口座の扱いが変わるため要注意。'});
+  task(C,'iDeCo の拠出停止手続き',{who:['papa'],due:'2026-12-25',place:'オンライン',group:gMoney});
+  task(C,'納税管理人の届出',{who:['papa'],due:'2027-01-08',place:'税務署',group:gMoney,memo:'出国の日までに提出。'});
+  task(C,'年末調整・出国時の税金を会社と確認',{who:['papa'],due:'2026-12-15',place:'会社'});
+  task(C,'クレジットカード（SFC 等）の住所・継続確認',{who:['papa'],due:'2027-01-05',place:'オンライン'});
+  task(C,'Wise 口座の開設',{who:['papa'],due:'2026-12-20',place:'オンライン'});
+  task(C,'銀行口座の住所変更・非居住者の扱いを確認',{who:['mama'],due:'2027-01-05',place:'銀行'});
+
+  const D = tab('学校・子ども','#f59e0b');
+  task(D,'ドレスデンの学校の入学手続き',{who:['mama'],due:'2026-12-20',place:'オンライン'});
+  task(D,'在学証明書・成績証明（英文）の発行依頼',{who:['mama'],due:'2026-12-18',place:'学校'});
+  task(D,'現在の学校へ転校の連絡',{who:['mama'],due:'2026-12-22',place:'学校'});
+  task(D,'予防接種記録の英訳（母子手帳）',{who:['mama'],due:'2026-12-25',place:'病院'});
+  task(D,'習い事の退会連絡',{who:['mama'],due:'2026-12-20'});
+  task(D,'持っていきたい物リストを作る',{who:['daichi'],due:'2026-12-27'});
+  task(D,'持っていきたい物リストを作る',{who:['natsume'],due:'2026-12-27'});
+
+  const E = tab('住まい・引越し','#14b8a6');
+  task(E,'引越し業者の見積・決定（航空便／船便）',{who:['papa','mama'],due:'2026-12-10',place:'会社'});
+  const pack = task(E,'引越し荷物の仕分けと梱包',{who:['mama','papa'],due:'2027-01-05'});
+  task(E,'持っていく／保管／処分に分類',{parent:pack,who:['mama','papa','daichi','natsume']});
+  task(E,'粗大ごみ・リサイクルの申込',{parent:pack,who:['mama'],place:'市役所'});
+  task(E,'船便の梱包',{parent:pack,who:['papa','mama']});
+  task(E,'航空便の梱包',{parent:pack,who:['papa','mama']});
+  task(E,'電気・ガス・水道・ネットの解約連絡',{who:['mama'],due:'2027-01-05',place:'オンライン'});
+  task(E,'郵便の転送届',{who:['mama'],due:'2027-01-05',place:'郵便局'});
+  task(E,'携帯電話の解約／番号保管の検討',{who:['papa'],due:'2027-01-08'});
+  task(E,'現住居の退去・管理の手配',{who:['papa'],due:'2026-12-20'});
+
+  const F = tab('渡航準備','#ef4444');
+  task(F,'パスポート有効期限の確認（家族全員）',{who:['papa','mama'],due:'2026-12-08',group:gVisa});
+  task(F,'航空券の手配',{who:['papa'],due:'2026-12-15',place:'会社'});
+  task(F,'国際運転免許証の取得',{who:['papa'],due:'2027-01-05',place:'警察署・免許センター',memo:'ドイツ免許への切替条件もあわせて確認。'});
+  task(F,'常備薬・歯科治療を済ませる',{who:['papa','mama','daichi','natsume'],due:'2026-12-26',place:'病院'});
+  task(F,'現地の住居・到着後の動きを確認',{who:['papa'],due:'2026-12-25',place:'会社'});
+  return s;
+}
+
+/* ---------- 描画 ---------- */
+function render(){
+  // 入力中の追加欄を保持
+  const inp = $('#newTask'); const keep = inp ? {v:inp.value, f:document.activeElement===inp} : null;
+  const tabs = tabsSorted();
+  if(!state.tabs[ui.currentTab]) ui.currentTab = tabs[0]?.id || null;
+  renderHeader(); renderDash(); renderFilters(); renderTabs(); renderPanel();
+  const inp2 = $('#newTask'); if(keep && inp2){ inp2.value = keep.v; if(keep.f) inp2.focus(); }
+}
+function renderHeader(){
+  const dep = state.settings?.departure;
+  let sub = '';
+  if(dep){ const n = daysUntil(dep); const di = dueInfo(dep);
+    sub = n>0 ? `✈ 出発 ${di.base}まで あと${n}日` : n===0 ? '✈ 今日は出発日！' : `✈ 出発から${-n}日`; }
+  else sub = '✈ 出発日は ⚙ から設定できます';
+  $('#hsub').textContent = sub;
+  $('#shareBtn').style.display = mode==='firebase' && listKey ? '' : 'none';
+  $('#banner').innerHTML = mode==='local'
+    ? '<div class="banner">⚠ 同期が未設定のため、この端末のブラウザにだけ保存されています。奥さんと共有するには Firebase の設定を index.html に貼り付けてください。</div>' : '';
+}
+function setSync(st){
+  const el=$('#sync'); el.className='sync '+({ok:'ok',err:'err',wait:'wait'}[st]||'');
+  el.querySelector('span').textContent = {ok:'同期中',err:'エラー',wait:'接続中',offline:'オフライン',local:'端末のみ'}[st]||'';
+}
+
+function matches(t){
+  if(ui.hideDone && t.done) return false;
+  if(ui.filterPerson!=='all' && !(t.assignees||[]).includes(ui.filterPerson)) return false;
+  return true;
+}
+function visible(t){ return matches(t) || childrenOf(t.id).some(visible); }
+
+function safeUrl(u){
+  u = String(u||'').trim(); if(!u) return '';
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+  return /^https?:\/\//i.test(u) ? u : '';
+}
+function urlLabel(u){ try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return 'リンク'; } }
+function metaHTML(t, opt={}){
+  // A案：アイコンの列で縦をそろえ、項目ごとに1行
+  const rows=[]; const add=(ic,html)=>rows.push(`<span class="ic">${ic}</span><span class="kvv">${html}</span>`);
+  if(opt.showTab){ const tb=state.tabs[t.tabId]; if(tb) add('🗂',`<span class="tabname"><i style="background:${tb.color}"></i>${esc(tb.name)}</span>`); }
+  if(t.due){ const d=dueInfo(t.due); add('📅',`<span class="due ${t.done?'':d.cls}">${d.base}${t.done?'':'・'+d.rel}</span>`); }
+  if(t.place) add('📍', esc(t.place));
+  const ppl=(t.assignees||[]).map(person).filter(Boolean);
+  if(ppl.length) add('👤', `<span class="avs">${ppl.map(p=>`<span class="av" style="background:${p.bg};color:${p.fg}" >${p.name}</span>`).join('')}</span>`);
+  const links=[];
+  const g=t.groupId && state.groups[t.groupId];
+  if(g){ const n=allTasks().filter(x=>x.groupId===g.id).length; links.push(`<button class="lnk" data-act="group" data-gid="${g.id}">${esc(g.name)}（${n}）</button>`); }
+  const url=safeUrl(t.url);
+  if(url) links.push(`<a class="url" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-act="url">${esc(urlLabel(url))} ↗</a>`);
+  if(links.length) add('🔗', links.join('<span class="sep">・</span>'));
+  const kids=childrenOf(t.id); const st=[];
+  if(kids.length) st.push(`手順 ${kids.filter(k=>k.done).length}/${kids.length}`);
+  if(opt.showParent && t.parentId && state.tasks[t.parentId]) st.push(`↳ ${esc(state.tasks[t.parentId].title)}`);
+  if(st.length) add('☰', st.join('<span class="sep">・</span>'));
+  if(t.memo) add('📝', `<span class="memo">${esc(t.memo.split('\n')[0])}</span>`);
+  return rows.length ? `<div class="kv">${rows.join('')}</div>` : '';
+}
+function rowHTML(t, opt={}){
+  const tb = state.tabs[t.tabId];
+  const cls = ['task', t.done?'done':'', opt.ghost?'ghost':''].join(' ');
+  const tw = opt.hasKids ? `<button class="twisty" data-act="twisty">${opt.collapsed?'▶':'▼'}</button>` : (opt.tree?'<span class="tw-sp"></span>':'');
+  return `<div class="${cls}" data-id="${t.id}" style="--c:${tb?tb.color:'#1e3a5f'}">
+    <div class="trow">${tw}
+      <label class="chk"><input type="checkbox" data-act="toggle" ${t.done?'checked':''}></label>
+      ${opt.stepNo?`<span class="step">${opt.stepNo}</span>`:''}
+      <div class="tmain" data-act="edit">
+        <div class="ttitle">${esc(t.title)}${opt.isNext?'<span class="next">次</span>':''}</div>
+        ${metaHTML(t,opt)}
+      </div>
+      ${opt.reorder?'<div class="ord"><button data-act="up">▲</button><button data-act="down">▼</button></div>':''}
+    </div>${opt.kidsHTML||''}</div>`;
+}
+function taskTree(t, siblings){
+  if(!visible(t)) return '';
+  const kids = childrenOf(t.id);
+  const isStep = !!t.parentId;
+  const firstUndone = isStep ? siblings.find(s=>!s.done) : null;
+  const collapsed = !!ui.collapsed[t.id];
+  const kidsHTML = kids.length && !collapsed ? `<div class="kids">${kids.map(k=>taskTree(k,kids)).join('')}</div>` : '';
+  return rowHTML(t, {tree:true, hasKids:kids.length>0, collapsed, ghost:!matches(t),
+    stepNo: isStep ? siblings.indexOf(t)+1 : 0, isNext: isStep && siblings.length>1 && firstUndone===t,
+    reorder: ui.reorder, kidsHTML});
+}
+
+function renderDash(){
+  const el = $('#dash');
+  const cand = allTasks().filter(t=>!t.done && t.due && (ui.filterPerson==='all' || (t.assignees||[]).includes(ui.filterPerson))).sort(byDue);
+  const over = cand.filter(t=>daysUntil(t.due)<0).length;
+  const top = cand.slice(0,5);
+  const who = ui.filterPerson==='all' ? '' : `（${person(ui.filterPerson).name}）`;
+  el.innerHTML = `<button class="dash-h" data-act="dash"><b>📌 直近のタスク${who}</b>
+      ${over?`<span class="warn">期限切れ ${over}件</span>`:''}
+      <span class="tg">${ui.dashOpen?'▲ 閉じる':'▼ 開く'}</span></button>
+    ${ui.dashOpen?`<div class="dash-b">${top.length? top.map(t=>rowHTML(t,{showTab:true,showParent:true})).join('') : '<div class="empty">期限付きの未完了タスクはありません 🎉</div>'}</div>`:''}`;
+}
+function renderFilters(){
+  const all = allTasks(); const d = all.filter(t=>t.done).length;
+  const places = usedPlaces();
+  if(ui.filterPlace && !places.includes(ui.filterPlace)) ui.filterPlace='';
+  $('#filters').innerHTML = `<div class="filters">
+    <button class="fchip ${ui.filterPerson==='all'?'on':''}" data-act="fperson" data-p="all">全員</button>
+    ${PEOPLE.map(p=>`<button class="fchip ${ui.filterPerson===p.id?'on':''}" data-act="fperson" data-p="${p.id}" ${ui.filterPerson===p.id?`style="background:${p.color};border-color:${p.color}"`:''}>${p.name}</button>`).join('')}
+    <select id="fplace"><option value="">📍 場所で絞り込み</option>${places.map(p=>`<option ${ui.filterPlace===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+    <label><input type="checkbox" id="fhide" ${ui.hideDone?'checked':''}>完了を隠す</label>
+    <span class="overall">全体 ${d}/${all.length}</span></div>`;
+}
+function renderTabs(){
+  const nav = $('#tabs'); const keepX = nav.scrollLeft;
+  nav.innerHTML = tabsSorted().map(tb=>{
+    const {d,n} = tabProgress(tb.id); const pct = n?Math.round(d/n*100):0;
+    const on = tb.id===ui.currentTab && !ui.filterPlace;
+    return `<button class="tabbtn ${on?'on':''}" data-act="tab" data-tab="${tb.id}" style="--c:${tb.color};--fg:${textOn(tb.color)}">
+      <span class="tn">${esc(tb.name)}</span><span class="tc">${d}/${n}（${pct}%）</span><span class="tb"><i style="width:${pct}%"></i></span></button>`;
+  }).join('') + '<button class="tabadd" data-act="addtab" title="タブを追加">＋</button>';
+  nav.scrollLeft = keepX;
+  if(scrollToActiveTab){ scrollToActiveTab=false; const on = nav.querySelector('.tabbtn.on');
+    if(on) requestAnimationFrame(()=>on.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'})); }
+  updateTabArrows();
+}
+let scrollToActiveTab = true;
+function updateTabArrows(){
+  const nav=$('#tabs'), max = nav.scrollWidth - nav.clientWidth;
+  $('#tabL').classList.toggle('show', nav.scrollLeft > 4);
+  $('#tabR').classList.toggle('show', nav.scrollLeft < max - 4);
+}
+// マウスでもドラッグ／ホイールで左右スクロールできるようにする
+(function(){
+  const nav = document.getElementById('tabs'); let down=false, sx=0, sl=0, moved=false;
+  nav.addEventListener('pointerdown', e=>{ if(e.pointerType!=='mouse') return; down=true; moved=false; sx=e.clientX; sl=nav.scrollLeft; });
+  window.addEventListener('pointermove', e=>{ if(!down) return; const dx=e.clientX-sx; if(Math.abs(dx)>5) moved=true; if(moved) nav.scrollLeft = sl-dx; });
+  window.addEventListener('pointerup', ()=>{ down=false; });
+  nav.addEventListener('click', e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; } }, true);
+  nav.addEventListener('wheel', e=>{ if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ nav.scrollLeft += e.deltaY; e.preventDefault(); } }, {passive:false});
+  nav.addEventListener('scroll', updateTabArrows, {passive:true});
+  window.addEventListener('resize', updateTabArrows);
+})();
+function renderPanel(){
+  const el = $('#panel');
+  if(ui.filterPlace){
+    const list = allTasks().filter(t=>t.place===ui.filterPlace && matches(t)).sort(byDue);
+    const all = allTasks().filter(t=>t.place===ui.filterPlace);
+    const d = all.filter(t=>t.done).length, pct = all.length?Math.round(d/all.length*100):0;
+    el.innerHTML = `<div class="panel" style="--c:#1e3a5f">
+      <div class="phead"><div class="ptitle">📍 ${esc(ui.filterPlace)} でやること</div><div class="pbtns"><button class="sbtn" data-act="clearplace">✕ 解除</button></div></div>
+      <div class="pprog"><div class="bar"><i style="width:${pct}%"></i></div><span>${pct}%（${d}/${all.length}）</span></div>
+      <div class="tlist">${list.map(t=>rowHTML(t,{showTab:true,showParent:true})).join('') || '<div class="empty">該当なし</div>'}</div></div>`;
+    return;
+  }
+  const tb = state.tabs[ui.currentTab];
+  if(!tb){ el.innerHTML = '<div class="empty">タブがありません。上の「＋」からタブを追加してください。</div>'; return; }
+  const {d,n} = tabProgress(tb.id); const pct = n?Math.round(d/n*100):0;
+  const roots = childrenOf(null, tb.id);
+  const body = roots.map(t=>taskTree(t,roots)).join('');
+  el.innerHTML = `<div class="panel" style="--c:${tb.color}">
+    <div class="phead"><div class="ptitle"><span class="dot"></span>${esc(tb.name)}</div>
+      <div class="pbtns"><button class="sbtn ${ui.reorder?'on':''}" data-act="reorder">⇅ 並び替え</button><button class="sbtn" data-act="edittab">✎ タブ編集</button></div></div>
+    <div class="pprog"><div class="bar"><i style="width:${pct}%"></i></div><span>${pct}%（${d}/${n}）</span></div>
+    <div class="tlist">${body || `<div class="empty">${n?'条件に合うタスクはありません':'タスクがありません'}</div>`}</div>
+    <div class="addrow"><input id="newTask" type="text" placeholder="新しいタスクを追加…" enterkeyhint="done"><button class="pbtn" data-act="add">追加</button></div></div>`;
+}
+
+/* ---------- 操作 ---------- */
+function addTask(){
+  const inp = $('#newTask'); const title = inp.value.trim(); if(!title || !ui.currentTab) return;
+  const id = uid();
+  inp.value='';
+  commit({['tasks/'+id]: {id, tabId:ui.currentTab, parentId:null, title, done:false, assignees:[], due:'', place:'', url:'', memo:'', groupId:'',
+    order: nextOrder(null, ui.currentTab), createdAt:Date.now()}});
+  $('#newTask')?.focus();
+}
+function toggleDone(id, val){
+  const t = state.tasks[id]; if(!t) return;
+  commit({['tasks/'+id]: {...t, done:val, doneAt: val?Date.now():null}});
+}
+function moveTask(id, dir){
+  const t = state.tasks[id]; if(!t) return;
+  const sib = childrenOf(t.parentId||null, t.tabId); const i = sib.indexOf(sib.find(s=>s.id===id)); const j = i+dir;
+  if(j<0 || j>=sib.length) return;
+  [sib[i], sib[j]] = [sib[j], sib[i]];
+  const u={}; sib.forEach((s,k)=>{ if(s.order!==(k+1)*10) u['tasks/'+s.id] = {...s, order:(k+1)*10}; });
+  commit(u);
+}
+async function deleteTask(id){
+  const t = state.tasks[id]; if(!t) return;
+  const ds = descendants(id);
+  if(!await askConfirm(`「${t.title}」を削除しますか？${ds.length?`\n入れ子の手順 ${ds.length} 件も一緒に削除されます。`:''}`,'削除する',true)) return;
+  const u={['tasks/'+id]:null}; ds.forEach(x=>u['tasks/'+x.id]=null); closeModal(); commit(u); toast('削除しました');
+}
+
+/* ---------- 確認ダイアログ（アプリ内） ---------- */
+function askDialog({msg, ok='OK', danger=false, input=null}){
+  return new Promise(res=>{
+    const d=$('#dialog'); const isInput = input!==null;
+    d.innerHTML=`<div class="dbox"><div class="dmsg">${esc(msg).replace(/\n/g,'<br>')}</div>
+      ${isInput?`<input type="text" id="d_in" placeholder="${esc(input)}">`:''}
+      <div class="btns"><span class="grow"></span><button class="gbtn" id="d_no">キャンセル</button><button class="${danger?'dsolid':'pbtn'}" id="d_ok">${esc(ok)}</button></div></div>`;
+    d.classList.add('open');
+    const fin=v=>{ d.classList.remove('open'); d.innerHTML=''; d.onclick=null; res(v); };
+    d.querySelector('#d_ok').onclick=()=>fin(isInput ? d.querySelector('#d_in').value : true);
+    d.querySelector('#d_no').onclick=()=>fin(isInput ? null : false);
+    d.onclick=e=>{ if(e.target===d) fin(isInput ? null : false); };
+    const i=d.querySelector('#d_in');
+    if(i){ setTimeout(()=>i.focus(),50); i.onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); fin(i.value); } }; }
+  });
+}
+const askConfirm = (msg, ok='OK', danger=false) => askDialog({msg, ok, danger});
+const askText = (msg, ph='') => askDialog({msg, ok:'追加', input:ph});
+
+/* ---------- モーダル ---------- */
+function openModal(html, onMount){
+  const m=$('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.classList.add('open');
+  document.body.style.overflow='hidden'; onMount && onMount(m);
+}
+function closeModal(){ const m=$('#modal'); m.classList.remove('open'); m.innerHTML=''; document.body.style.overflow=''; }
+
+function placeDatalist(){
+  return `<datalist id="placeList">${[...new Set([...PRESET_PLACES, ...usedPlaces()])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
+}
+function openTask(id){
+  const t = state.tasks[id]; if(!t) return;
+  const desc = new Set(descendants(id).map(x=>x.id));
+  const parentOpts = tabsSorted().map(tb=>{
+    const items = flattenTab(tb.id).filter(({t:x})=>x.id!==id && !desc.has(x.id));
+    if(!items.length) return '';
+    return `<optgroup label="${esc(tb.name)}">${items.map(({t:x,depth})=>`<option value="${x.id}" ${t.parentId===x.id?'selected':''}>${'　'.repeat(depth)}${depth?'└ ':''}${esc(x.title)}</option>`).join('')}</optgroup>`;
+  }).join('');
+  const groups = Object.values(state.groups).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  openModal(`
+    <h2>タスクの編集<button class="x" data-act="close">×</button></h2>
+    <div class="fld"><label>タスク名</label><input type="text" id="m_title" value="${esc(t.title)}"></div>
+    <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" id="m_done" ${t.done?'checked':''} style="width:20px;height:20px">完了</label></div>
+    <div class="fld"><span class="lb">担当者（複数可）</span><div class="pchips">
+      ${PEOPLE.map(p=>`<button class="pchip ${(t.assignees||[]).includes(p.id)?'on':''}" data-act="pchip" data-p="${p.id}" style="--pc:${p.color}">${p.name}</button>`).join('')}</div></div>
+    <div class="fld"><label>期限</label><div class="row2"><input type="date" id="m_due" value="${esc(t.due||'')}"><button class="gbtn" data-act="cleardue">クリア</button></div></div>
+    <div class="fld"><label>手続き場所</label><input type="text" id="m_place" list="placeList" value="${esc(t.place||'')}" placeholder="例：市役所、会社（候補から選択 or 自由入力）">${placeDatalist()}</div>
+    <div class="fld"><label>参照URL</label><div class="row2"><input type="url" id="m_url" value="${esc(t.url||'')}" placeholder="https://… （手続きの案内ページなど）" inputmode="url" autocapitalize="off" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fafafa">
+      ${safeUrl(t.url)?`<a class="gbtn" href="${esc(safeUrl(t.url))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">開く ↗</a>`:''}</div></div>
+    <div class="fld"><label>タブ</label><select id="m_tab" ${t.parentId?'disabled':''}>${tabsSorted().map(tb=>`<option value="${tb.id}" ${tb.id===t.tabId?'selected':''}>${esc(tb.name)}</option>`).join('')}</select>
+      <div class="hint" id="m_tabhint">${t.parentId?'入れ子の手順は親タスクと同じタブに入ります':'別のタブへ移動できます（入れ子の手順も一緒に移動）'}</div></div>
+    <div class="fld"><label>入れ子（親タスクの手順にする）</label><select id="m_parent"><option value="">なし（トップレベル）</option>${parentOpts}</select>
+      <div class="hint">親タスクの下に番号付きの手順として並びます。順番は「⇅ 並び替え」で変更。</div></div>
+    <div class="fld"><label>関連グループ（同列の紐づけ）</label><select id="m_group"><option value="">なし</option>
+      ${groups.map(g=>`<option value="${g.id}" ${t.groupId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">＋ 新しいグループを作る…</option></select>
+      <input type="text" id="m_gname" placeholder="新しいグループ名（例：市役所でまとめて）" style="display:none;margin-top:6px">
+      <div class="hint">タブをまたいで、順序なしで関連づけます。</div></div>
+    <div class="fld"><label>メモ</label><textarea id="m_memo">${esc(t.memo||'')}</textarea></div>
+    <div class="btns"><button class="dbtn" data-act="m_del" data-id="${id}">削除</button><button class="gbtn" data-act="m_addchild" data-id="${id}">＋ 手順を追加</button>
+      <span class="grow"></span><button class="pbtn" data-act="m_save" data-id="${id}">保存</button></div>`,
+  m=>{
+    m.querySelector('#m_group').addEventListener('change',e=>{ const n=m.querySelector('#m_gname'); n.style.display=e.target.value==='__new'?'':'none'; if(e.target.value==='__new') n.focus(); });
+    m.querySelector('#m_parent').addEventListener('change',e=>{
+      const has=!!e.target.value; m.querySelector('#m_tab').disabled=has;
+      m.querySelector('#m_tabhint').textContent = has?'入れ子の手順は親タスクと同じタブに入ります':'別のタブへ移動できます（入れ子の手順も一緒に移動）';
+    });
+  });
+}
+function saveTaskFromModal(id){
+  const t = state.tasks[id]; if(!t) return closeModal();
+  const m = $('#modal'); const v = s => m.querySelector(s).value;
+  const title = v('#m_title').trim(); if(!title){ toast('タスク名を入力してください'); return; }
+  const u = {};
+  const nt = {...t, title, done: m.querySelector('#m_done').checked,
+    assignees: [...m.querySelectorAll('.pchip.on')].map(b=>b.dataset.p),
+    due: v('#m_due'), place: v('#m_place').trim(), memo: v('#m_memo')};
+  const rawUrl = v('#m_url').trim();
+  if(rawUrl && !safeUrl(rawUrl)){ toast('URLは http:// または https:// で始まるものを入力してください'); return; }
+  nt.url = safeUrl(rawUrl);
+  if(nt.done !== !!t.done) nt.doneAt = nt.done ? Date.now() : null;
+  let gid = v('#m_group');
+  if(gid==='__new'){ gid = uid(); u['groups/'+gid] = {id:gid, name: v('#m_gname').trim() || '関連グループ', createdAt:Date.now()}; }
+  nt.groupId = gid;
+  const newParent = v('#m_parent') || null, newTab = v('#m_tab');
+  if(newParent !== (t.parentId||null)){
+    nt.parentId = newParent;
+    if(newParent){ nt.tabId = state.tasks[newParent].tabId; nt.order = nextOrder(newParent); }
+    else { nt.tabId = newTab; nt.order = nextOrder(null, newTab); }
+  } else if(!newParent && newTab !== t.tabId){ nt.tabId = newTab; nt.order = nextOrder(null, newTab); }
+  if(nt.tabId !== t.tabId) descendants(id).forEach(d => u['tasks/'+d.id] = {...d, tabId:nt.tabId});
+  u['tasks/'+id] = nt;
+  commit(u); closeModal();
+  if(nt.tabId !== t.tabId) toast(`「${state.tabs[nt.tabId].name}」へ移動しました`);
+}
+async function addChild(pid){
+  const p = state.tasks[pid]; if(!p) return;
+  const title = await askText(`「${p.title}」に手順を追加`, '手順名を入力'); if(!title || !title.trim()) return;
+  const id = uid();
+  delete ui.collapsed[pid]; saveUI();
+  commit({['tasks/'+id]: {id, tabId:p.tabId, parentId:pid, title:title.trim(), done:false, assignees:[...(p.assignees||[])],
+    due:'', place:p.place||'', memo:'', groupId:'', order: nextOrder(pid), createdAt:Date.now()}});
+  closeModal(); toast('手順を追加しました');
+}
+
+function openTabEditor(tabId){
+  const tb = tabId ? state.tabs[tabId] : null;
+  const color = tb ? tb.color : TAB_COLORS[Object.keys(state.tabs).length % TAB_COLORS.length];
+  const cnt = tb ? allTasks().filter(t=>t.tabId===tabId).length : 0;
+  openModal(`
+    <h2>${tb?'タブの編集':'タブを追加'}<button class="x" data-act="close">×</button></h2>
+    <div class="fld"><label>タブ名</label><input type="text" id="t_name" value="${esc(tb?tb.name:'')}" placeholder="例：役所・行政"></div>
+    <div class="fld"><span class="lb">色</span><div class="swatches">
+      ${TAB_COLORS.map(c=>`<button class="sw ${c===color?'on':''}" data-act="sw" data-c="${c}" style="background:${c}"></button>`).join('')}
+      <input type="color" id="t_color" value="${color}" title="自由に選ぶ"></div></div>
+    ${tb?`<div class="fld"><span class="lb">並び順</span><div class="row2"><button class="gbtn" data-act="t_left" data-id="${tabId}">◀ 左へ</button><button class="gbtn" data-act="t_right" data-id="${tabId}">右へ ▶</button></div></div>`:''}
+    <div class="btns">${tb?`<button class="dbtn" data-act="t_del" data-id="${tabId}">タブを削除${cnt?`（タスク${cnt}件も削除）`:''}</button>`:''}
+      <span class="grow"></span><button class="pbtn" data-act="t_save" data-id="${tabId||''}">保存</button></div>`,
+  m=>{
+    m.querySelector('#t_color').addEventListener('input',()=>m.querySelectorAll('.sw').forEach(s=>s.classList.remove('on')));
+    if(!tb) m.querySelector('#t_name').focus();
+  });
+}
+function saveTab(tabId){
+  const m=$('#modal'); const name = m.querySelector('#t_name').value.trim(); const color = m.querySelector('#t_color').value;
+  if(!name){ toast('タブ名を入力してください'); return; }
+  if(tabId){ commit({['tabs/'+tabId]: {...state.tabs[tabId], name, color}}); }
+  else {
+    const id=uid(); const tabs=tabsSorted();
+    commit({['tabs/'+id]: {id, name, color, order: tabs.length ? Math.max(...tabs.map(t=>t.order||0))+10 : 10}});
+    ui.currentTab=id; ui.filterPlace=''; saveUI(); scrollToActiveTab=true; render();
+  }
+  closeModal();
+}
+function moveTab(tabId, dir){
+  const tabs = tabsSorted(); const i = tabs.findIndex(t=>t.id===tabId), j=i+dir;
+  if(j<0||j>=tabs.length) return;
+  [tabs[i],tabs[j]]=[tabs[j],tabs[i]];
+  const u={}; tabs.forEach((t,k)=>u['tabs/'+t.id]={...t, order:(k+1)*10}); commit(u);
+}
+async function deleteTab(tabId){
+  const tb=state.tabs[tabId]; if(!tb) return; const ts=allTasks().filter(t=>t.tabId===tabId);
+  if(!await askConfirm(`タブ「${tb.name}」を削除しますか？${ts.length?`\n中のタスク ${ts.length} 件も削除されます。`:''}`,'削除する',true)) return;
+  const u={['tabs/'+tabId]:null}; ts.forEach(t=>u['tasks/'+t.id]=null);
+  if(ui.currentTab===tabId){ const rest=tabsSorted().filter(t=>t.id!==tabId); ui.currentTab=rest[0]?.id||null; saveUI(); }
+  closeModal(); commit(u); toast('タブを削除しました');
+}
+
+function openGroup(gid){
+  const g = state.groups[gid]; if(!g) return;
+  const members = allTasks().filter(t=>t.groupId===gid).sort(byDue);
+  const d = members.filter(t=>t.done).length;
+  openModal(`
+    <h2>🔗 関連グループ<button class="x" data-act="close">×</button></h2>
+    <div class="fld"><label>グループ名</label><div class="row2"><input type="text" id="g_name" value="${esc(g.name)}"><button class="gbtn" data-act="g_rename" data-gid="${gid}">変更</button></div></div>
+    <div class="note">完了 ${d}/${members.length}　タブをまたいで同列に関連づけられたタスクです。</div>
+    <div style="margin-top:6px">${members.map(t=>`<div class="mrow" data-id="${t.id}">
+        <input type="checkbox" data-act="g_toggle" data-gid="${gid}" ${t.done?'checked':''} style="width:20px;height:20px">
+        <div class="tmain" data-act="g_open"><div style="${t.done?'text-decoration:line-through;color:#9ca3af':''}">${esc(t.title)}</div>${metaHTML({...t,groupId:''},{showTab:true})}</div>
+        <button class="sbtn" data-act="g_remove" data-gid="${gid}">外す</button></div>`).join('') || '<div class="empty">メンバーがいません</div>'}</div>
+    <div class="hint note" style="margin-top:8px">タスクを追加するには、各タスクの編集画面で「関連グループ」からこのグループを選びます。</div>
+    <div class="btns"><button class="dbtn" data-act="g_del" data-gid="${gid}">グループを削除（タスクは残る）</button></div>`);
+}
+
+function openSettings(){
+  const groups = Object.values(state.groups);
+  const shareSec = mode==='firebase' ? `
+    <div class="sec"><h3>共有</h3>
+      <div class="note">このリンクを奥さんに送ると、同じリストを一緒に編集できます。リンクを知っている人は誰でも見られるので、家族以外には送らないでください。</div>
+      <div class="keybox" style="margin-top:6px">${esc(shareUrl())}</div>
+      <div class="btns"><button class="pbtn" data-act="share">リンクを共有／コピー</button><button class="gbtn" data-act="switchlist">別のリストに切り替え</button></div></div>`
+    : `<div class="sec"><h3>共有</h3><div class="note">現在は同期なし（この端末のブラウザのみ保存）です。index.html 冒頭の FIREBASE_CONFIG に Firebase の設定値を入れると、共有リンクで奥さんと同期できます。今のデータは下の「書き出し」で保存し、同期設定後に「読み込み」で移せます。</div></div>`;
+  openModal(`
+    <h2>⚙ 設定<button class="x" data-act="close">×</button></h2>
+    <div class="fld"><label>出発日</label><div class="row2"><input type="date" id="s_dep" value="${esc(state.settings?.departure||'')}"><button class="pbtn" data-act="s_dep">保存</button></div></div>
+    ${shareSec}
+    <div class="sec"><h3>関連グループ（${groups.length}）</h3>
+      ${groups.map(g=>`<div class="mrow"><div class="tmain">🔗 ${esc(g.name)}</div><span class="note">${allTasks().filter(t=>t.groupId===g.id).length}件</span><button class="sbtn" data-act="group" data-gid="${g.id}">開く</button></div>`).join('') || '<div class="note">まだありません。タスクの編集画面から作成できます。</div>'}</div>
+    <div class="sec"><h3>データ</h3>
+      <div class="btns" style="margin-top:0"><button class="gbtn" data-act="export">書き出し（JSON）</button><button class="gbtn" data-act="import">読み込み（JSON）</button><button class="gbtn" data-act="seed">渡独タスクの雛形を追加</button></div>
+      <input type="file" id="s_file" accept=".json,application/json" style="display:none"></div>`,
+  m=>{
+    m.querySelector('#s_file').addEventListener('change', e=>{
+      const f=e.target.files[0]; if(!f) return;
+      const r=new FileReader(); r.onload=async ()=>{
+        let data; try{ data=JSON.parse(r.result); if(!data.tabs||!data.tasks) throw new Error('形式が違います'); }
+        catch(err){ toast('読み込めませんでした: '+err.message); return; }
+        if(await askConfirm('現在のデータをこのファイルの内容で置き換えます。よろしいですか？','置き換える',true)){ replaceAll(data); closeModal(); toast('読み込みました'); }
+      }; r.readAsText(f);
+    });
+  });
+}
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `dresden-todo-${todayStr().replace(/-/g,'')}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function addSeed(){
+  if(!await askConfirm('渡独タスクの雛形（6タブ）を今のリストに追加しますか？','追加する')) return;
+  const s = seedState(); const base = tabsSorted().reduce((m,t)=>Math.max(m,t.order||0),0);
+  const u={};
+  Object.values(s.tabs).forEach(t=>u['tabs/'+t.id]={...t, order:t.order+base});
+  Object.values(s.tasks).forEach(t=>u['tasks/'+t.id]=t);
+  Object.values(s.groups).forEach(g=>u['groups/'+g.id]=g);
+  commit(u); closeModal(); toast('雛形を追加しました');
+}
+
+/* ---------- 共有（Firebase） ---------- */
+function genKey(){ const b=new Uint8Array(18); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_'); }
+function shareUrl(){ return location.origin + location.pathname + '#k=' + listKey; }
+async function share(){
+  if(mode!=='firebase'||!listKey) return openSettings();
+  const url = shareUrl();
+  if(navigator.share){ try{ await navigator.share({title:'ドレスデン赴任 To Do', text:'渡独準備のTo Doリスト', url}); return; }catch(e){ if(e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(url); toast('共有リンクをコピーしました'); }catch(e){ openSettings(); toast('設定画面のリンクをコピーしてください'); }
+}
+function loadScript(src){ return new Promise((ok,ng)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=ng; document.head.appendChild(s); }); }
+async function loadFirebase(){
+  const v='10.12.2';
+  await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);
+  await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-database-compat.js`);
+}
+let _connRef=null;
+function connect(){
+  if(dbRef) dbRef.off();
+  dbRef = firebase.database().ref('lists/'+listKey);
+  setSync('wait');
+  dbRef.on('value', snap=>{
+    state = normalize(snap.val());
+    localStorage.setItem(LS_CACHE, JSON.stringify(state));
+    render();
+  }, err=>{ setSync('err'); toast('読み込みエラー: '+err.message); });
+  if(!_connRef){ _connRef = firebase.database().ref('.info/connected'); _connRef.on('value', s=>setSync(s.val()?'ok':'offline')); }
+}
+function showSetup(){
+  openModal(`
+    <h2>はじめに</h2>
+    <div class="note">家族で共有する To Do リストを作ります。最初の1人が「新しく作る」を押し、表示される共有リンクを家族に送ってください。</div>
+    <div class="btns"><button class="pbtn grow" data-act="setup_new">新しく作る（渡独タスクの雛形入り）</button></div>
+    <div class="sec"><h3>共有されたリストに参加</h3>
+      <div class="fld"><input type="text" id="setup_key" placeholder="共有リンク または 共有キーを貼り付け"></div>
+      <button class="gbtn" data-act="setup_join">参加する</button></div>`);
+  $('#modal').dataset.locked='1';
+}
+async function setupNew(){
+  listKey = genKey(); localStorage.setItem(LS_KEY, listKey);
+  const ref = firebase.database().ref('lists/'+listKey);
+  try{ await ref.set(clean(seedState())); }catch(e){ toast('作成に失敗: '+e.message); return; }
+  delete $('#modal').dataset.locked; closeModal(); connect();
+  setTimeout(()=>{ openSettings(); toast('リストを作成しました。共有リンクを奥さんに送ってください'); }, 300);
+}
+function setupJoin(){
+  const raw = $('#setup_key').value.trim(); const m = raw.match(/(?:k=)?([A-Za-z0-9_-]{20,})\s*$/);
+  if(!m){ toast('共有キーが読み取れません'); return; }
+  listKey = m[1]; localStorage.setItem(LS_KEY, listKey);
+  delete $('#modal').dataset.locked; closeModal(); connect();
+}
+
+/* ---------- イベント ---------- */
+document.addEventListener('click', e=>{
+  const a = e.target.closest('[data-act]'); if(!a) return;
+  const row = a.closest('[data-id]'); const id = a.dataset.id || row?.dataset.id;
+  switch(a.dataset.act){
+    case 'toggle': toggleDone(id, a.checked); break;
+    case 'edit': openTask(id); break;
+    case 'url': break; // リンクはそのまま新しいタブで開く
+    case 'twisty': ui.collapsed[id] ? delete ui.collapsed[id] : (ui.collapsed[id]=true); saveUI(); render(); break;
+    case 'up': moveTask(id,-1); break;
+    case 'down': moveTask(id,1); break;
+    case 'group': e.stopPropagation(); openGroup(a.dataset.gid); break;
+    case 'dash': ui.dashOpen=!ui.dashOpen; saveUI(); render(); break;
+    case 'fperson': ui.filterPerson=a.dataset.p; saveUI(); render(); break;
+    case 'tab': ui.currentTab=a.dataset.tab; ui.filterPlace=''; ui.reorder=false; saveUI(); render(); break;
+    case 'addtab': openTabEditor(null); break;
+    case 'tabscroll': { const nav=$('#tabs'); nav.scrollBy({left: Number(a.dataset.d)*nav.clientWidth*0.7, behavior:'smooth'}); break; }
+    case 'edittab': openTabEditor(ui.currentTab); break;
+    case 'reorder': ui.reorder=!ui.reorder; render(); break;
+    case 'clearplace': ui.filterPlace=''; saveUI(); render(); break;
+    case 'add': addTask(); break;
+    case 'settings': openSettings(); break;
+    case 'share': share(); break;
+    case 'close': closeModal(); break;
+    // タスクモーダル
+    case 'pchip': a.classList.toggle('on'); break;
+    case 'cleardue': $('#m_due').value=''; break;
+    case 'm_save': saveTaskFromModal(id); break;
+    case 'm_del': deleteTask(id); break;
+    case 'm_addchild': addChild(id); break;
+    // タブモーダル
+    case 'sw': document.querySelectorAll('.sw').forEach(s=>s.classList.remove('on')); a.classList.add('on'); $('#t_color').value=a.dataset.c; break;
+    case 't_save': saveTab(id); break;
+    case 't_left': moveTab(id,-1); break;
+    case 't_right': moveTab(id,1); break;
+    case 't_del': deleteTab(id); break;
+    // グループモーダル
+    case 'g_toggle': toggleDone(id, a.checked); openGroup(a.dataset.gid); break;
+    case 'g_open': openTask(id); break;
+    case 'g_remove': commit({['tasks/'+id]:{...state.tasks[id], groupId:''}}); openGroup(a.dataset.gid); break;
+    case 'g_rename': { const n=$('#g_name').value.trim(); if(n){ commit({['groups/'+a.dataset.gid]:{...state.groups[a.dataset.gid], name:n}}); toast('変更しました'); } break; }
+    case 'g_del': { const gid=a.dataset.gid; askConfirm('このグループを削除しますか？（タスクは残ります）','削除する',true).then(ok=>{ if(!ok) return;
+      const u={['groups/'+gid]:null}; allTasks().filter(t=>t.groupId===gid).forEach(t=>u['tasks/'+t.id]={...t,groupId:''}); closeModal(); commit(u); }); break; }
+    // 設定
+    case 's_dep': commit({'settings/departure': $('#s_dep').value || null}); toast('出発日を保存しました'); break;
+    case 'export': exportJSON(); break;
+    case 'import': $('#s_file').click(); break;
+    case 'seed': addSeed(); break;
+    case 'switchlist': askConfirm('別のリストに切り替えますか？（今のリストは共有リンクから再度開けます）','切り替える').then(ok=>{ if(ok){ localStorage.removeItem(LS_KEY); if(dbRef) dbRef.off(); dbRef=null; listKey=null; state=normalize({}); render(); showSetup(); } }); break;
+    case 'setup_new': setupNew(); break;
+    case 'setup_join': setupJoin(); break;
+  }
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && !e.isComposing && e.target.id==='newTask'){ e.preventDefault(); addTask(); }
+  if(e.key==='Escape' && !$('#dialog').classList.contains('open') && $('#modal').classList.contains('open') && !$('#modal').dataset.locked) closeModal();
+});
+document.addEventListener('change', e=>{
+  if(e.target.id==='fplace'){ ui.filterPlace=e.target.value; saveUI(); render(); }
+  if(e.target.id==='fhide'){ ui.hideDone=e.target.checked; saveUI(); render(); }
+});
+$('#modal').addEventListener('click', e=>{ if(e.target.id==='modal' && !e.target.dataset.locked) closeModal(); });
+// 日付が変わったら再描画
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) render(); });
+
+/* ---------- 起動 ---------- */
+async function init(){
+  loadUI();
+  const configured = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL;
+  if(!configured){
+    mode='local'; setSync('local');
+    const raw = localStorage.getItem(LS_STATE);
+    if(raw){ try{ state = normalize(JSON.parse(raw)); }catch(e){ state = seedState(); } }
+    else { state = seedState(); saveLocal(); }
+    render(); return;
+  }
+  mode='firebase';
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{20,})/);
+  if(m){ localStorage.setItem(LS_KEY, m[1]); history.replaceState(null,'',location.pathname+location.search); }
+  listKey = localStorage.getItem(LS_KEY);
+  const cache = localStorage.getItem(LS_CACHE);
+  if(cache && listKey){ try{ state = normalize(JSON.parse(cache)); }catch(e){} }
+  render(); setSync('wait');
+  try{ await loadFirebase(); firebase.initializeApp(FIREBASE_CONFIG); }
+  catch(e){ setSync('offline'); toast('Firebaseを読み込めませんでした（オフライン？）'); return; }
+  if(listKey) connect(); else showSetup();
+}
+init();
+</script>
+</body>
+</html>
