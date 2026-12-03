@@ -136,6 +136,11 @@ header h1 small{display:block;font-size:12px;font-weight:400;opacity:.85;margin-
 .mi .mi_text{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fafafa}
 .mib{background:#f1f5f9;border-radius:6px;width:28px;height:28px;font-size:11px;flex:0 0 28px}
 .mib.x{color:var(--red);font-size:15px}
+.dh{flex:0 0 auto;color:#9aa3af;font-size:18px;line-height:1;padding:6px 6px 6px 2px;margin:-2px 0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.dragging{background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.15);border-radius:8px;position:relative;z-index:5}
+.dragging .dh{color:var(--navy)}
+body.sorting{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.mi.dragging{padding:3px}
 .kids{margin-left:26px;border-left:2px solid var(--c,#cbd5e1);padding-left:4px}
 .ord{display:flex;flex-direction:column;gap:2px}
 .ord button{background:#f1f5f9;border-radius:6px;width:30px;height:22px;font-size:11px}
@@ -397,7 +402,9 @@ function seedState(){
 }
 
 /* ---------- 描画 ---------- */
+let dragLock = false, pendingRender = false;
 function render(){
+  if(dragLock){ pendingRender = true; return; }
   // 入力中の追加欄を保持
   const inp = $('#newTask'); const keep = inp ? {v:inp.value, f:document.activeElement===inp} : null;
   const ae = document.activeElement; const keepCl = ae && ae.classList && ae.classList.contains('clin') ? {id:ae.dataset.clfor, v:ae.value} : (clFocus ? {id:clFocus, v:''} : null);
@@ -482,9 +489,9 @@ function checklistHTML(t){
   const pct = n?Math.round(d/n*100):0;
   return `<div class="cl" data-act="noop">
     <button class="clh" data-act="cltoggle"><span>☑ チェックリスト</span><span class="clbar"><i style="width:${pct}%"></i></span><span>${d}/${n}</span><span class="clarr">${closed?'▶':'▼'}</span></button>
-    ${closed?'':`${items.map(i=>`<div class="cli ${i.done?'done':''}" data-iid="${i.id}">
-        <label><input type="checkbox" data-act="itoggle" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>
-        <button class="clx" data-act="idel" aria-label="削除">×</button></div>`).join('')}
+    ${closed?'':`<div class="clitems" data-sort="inline">${items.map(i=>`<div class="cli ${i.done?'done':''}" data-iid="${i.id}">
+        <span class="dh" aria-label="ドラッグで並べ替え">⠿</span><label><input type="checkbox" data-act="itoggle" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>
+        <button class="clx" data-act="idel" aria-label="削除">×</button></div>`).join('')}</div>
       <div class="cladd"><input type="text" class="clin" data-clfor="${t.id}" data-act="noop" placeholder="＋ アイテムを追加" enterkeyhint="done"><button data-act="iadd">追加</button></div>`}
   </div>`;
 }
@@ -681,11 +688,11 @@ function openTask(id){
       <input type="text" id="m_gname" placeholder="新しいグループ名（例：市役所でまとめて）" style="display:none;margin-top:6px">
       <div class="hint">タブをまたいで、順序なしで関連づけます。</div></div>
     <div class="fld"><span class="lb">チェックリスト（タスクの中の項目）</span>
-      <div id="m_items">${itemsOf(t).map(miRow).join('')}</div>
+      <div id="m_items" data-sort="modal">${itemsOf(t).map(miRow).join('')}</div>
       <div class="row2" style="margin-top:6px"><input type="text" id="m_newitem" placeholder="例：牛乳、電池、変換プラグ…" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fafafa"><button class="gbtn" data-act="mi_add">追加</button></div>
       <div class="hint">「、」で区切ると一度に複数追加できます。<button class="lnk" data-act="mi_cleardone" style="margin-left:6px">完了済みを削除</button></div></div>
     <div class="fld"><label>メモ</label><textarea id="m_memo">${esc(t.memo||'')}</textarea></div>
-    <div class="btns"><button class="dbtn" data-act="m_del" data-id="${id}">削除</button><button class="gbtn" data-act="m_addchild" data-id="${id}">＋ 手順を追加</button>
+    <div class="btns"><button class="dbtn" data-act="m_del" data-id="${id}">削除</button><button class="gbtn" data-act="m_addchild" data-id="${id}">＋ 手順を追加</button><button class="gbtn" data-act="m_dup" data-id="${id}">⧉ 複製</button>
       <span class="grow"></span><button class="pbtn" data-act="m_save" data-id="${id}">保存</button></div>`,
   m=>{
     m.querySelector('#m_group').addEventListener('change',e=>{ const n=m.querySelector('#m_gname'); n.style.display=e.target.value==='__new'?'':'none'; if(e.target.value==='__new') n.focus(); });
@@ -696,7 +703,7 @@ function openTask(id){
   });
 }
 function miRow(i){
-  return `<div class="mi" data-iid="${i.id}"><input type="checkbox" class="mi_done" ${i.done?'checked':''}>
+  return `<div class="mi" data-iid="${i.id}"><span class="dh" aria-label="ドラッグで並べ替え">⠿</span><input type="checkbox" class="mi_done" ${i.done?'checked':''}>
     <input type="text" class="mi_text" value="${esc(i.text)}">
     <button class="mib" data-act="mi_up" aria-label="上へ">▲</button><button class="mib" data-act="mi_down" aria-label="下へ">▼</button><button class="mib x" data-act="mi_del" aria-label="削除">×</button></div>`;
 }
@@ -900,6 +907,71 @@ function setupJoin(){
   delete $('#modal').dataset.locked; closeModal(); connect();
 }
 
+/* ---------- ドラッグ＆ドロップ並べ替え（マウス・タッチ共通） ---------- */
+(function(){
+  let drag=null;
+  document.addEventListener('pointerdown', e=>{
+    const h = e.target.closest('.dh'); if(!h) return;
+    const box = h.closest('[data-sort]'); const item = h.closest('[data-iid]'); if(!box||!item) return;
+    e.preventDefault();
+    drag = {box, item, id:e.pointerId, scroller: box.closest('.sheet') || null, y:e.clientY, timer:null};
+    dragLock = true; item.classList.add('dragging'); document.body.classList.add('sorting');
+    try{ h.setPointerCapture(e.pointerId); }catch(_){}
+    drag.timer = setInterval(autoScroll, 16);
+  });
+  function autoScroll(){
+    if(!drag) return; const y=drag.y, H=window.innerHeight, edge=70;
+    let dy = y<edge ? -(edge-y)/4 : y>H-edge ? (y-(H-edge))/4 : 0;
+    if(!dy) return;
+    if(drag.scroller) drag.scroller.scrollTop += dy; else window.scrollBy(0, dy);
+    reposition();
+  }
+  function reposition(){
+    const sibs = [...drag.box.querySelectorAll(':scope > [data-iid]')].filter(x=>x!==drag.item);
+    let before = null;
+    for(const s of sibs){ const r=s.getBoundingClientRect(); if(drag.y < r.top + r.height/2){ before=s; break; } }
+    if(before){ if(drag.item.nextElementSibling!==before) drag.box.insertBefore(drag.item, before); }
+    else if(drag.box.lastElementChild!==drag.item) drag.box.appendChild(drag.item);
+  }
+  document.addEventListener('pointermove', e=>{ if(!drag || e.pointerId!==drag.id) return; e.preventDefault(); drag.y=e.clientY; reposition(); }, {passive:false});
+  function end(e){
+    if(!drag || (e && e.pointerId!==drag.id)) return;
+    const d=drag; drag=null; clearInterval(d.timer);
+    d.item.classList.remove('dragging'); document.body.classList.remove('sorting');
+    dragLock=false;
+    if(d.box.dataset.sort==='inline'){
+      const taskId = d.box.closest('[data-id]').dataset.id; const t=state.tasks[taskId];
+      const ids=[...d.box.querySelectorAll(':scope > [data-iid]')].map(x=>x.dataset.iid);
+      const u={}; ids.forEach((iid,k)=>{ const it=t?.items?.[iid]; if(it && it.order!==(k+1)*10) u[`tasks/${taskId}/items/${iid}`]={...it, order:(k+1)*10}; });
+      if(Object.keys(u).length){ pendingRender=false; commit(u); return; }
+    }
+    if(pendingRender){ pendingRender=false; render(); }
+  }
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+})();
+
+/* ---------- タスクの複製 ---------- */
+function duplicateTask(id){
+  const src = state.tasks[id]; if(!src) return;
+  const u={}; const now=Date.now();
+  const cloneItems = t => { const out={}; itemsOf(t).forEach((it,k)=>{ const iid=uid(); out[iid]={id:iid, text:it.text, done:false, order:(k+1)*10}; }); return Object.keys(out).length?out:null; };
+  const copy = (t, newParent, title) => {
+    const nid = uid();
+    u['tasks/'+nid] = {...t, id:nid, parentId:newParent, title, done:false, doneAt:null, createdAt:now, items:cloneItems(t)};
+    childrenOf(t.id).forEach(c => copy(c, nid, c.title));
+    return nid;
+  };
+  const newId = copy(src, src.parentId||null, src.title + '（コピー）');
+  // 元タスクのすぐ下に並べる
+  const sib = childrenOf(src.parentId||null, src.tabId); const list=[];
+  sib.forEach(x=>{ list.push(x.id); if(x.id===id) list.push(newId); });
+  list.forEach((tid,k)=>{ const base = u['tasks/'+tid] || state.tasks[tid]; u['tasks/'+tid] = {...base, order:(k+1)*10}; });
+  closeModal(); commit(u);
+  toast('複製しました'); openTask(newId);
+  setTimeout(()=>{ const t=$('#m_title'); if(t){ t.focus(); t.select(); } }, 50);
+}
+
 /* ---------- イベント ---------- */
 document.addEventListener('click', e=>{
   const a = e.target.closest('[data-act]'); if(!a) return;
@@ -940,6 +1012,7 @@ document.addEventListener('click', e=>{
     case 'm_save': saveTaskFromModal(id); break;
     case 'm_del': deleteTask(id); break;
     case 'm_addchild': addChild(id); break;
+    case 'm_dup': duplicateTask(id); break;
     // タブモーダル
     case 'sw': document.querySelectorAll('.sw').forEach(s=>s.classList.remove('on')); a.classList.add('on'); $('#t_color').value=a.dataset.c; break;
     case 't_save': saveTab(id); break;
