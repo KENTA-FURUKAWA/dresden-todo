@@ -117,6 +117,25 @@ header h1 small{display:block;font-size:12px;font-weight:400;opacity:.85;margin-
 .url{color:#2563eb;text-decoration:none;word-break:break-all}
 .sep{color:#cbd5e1;margin:0 4px}
 .memo{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl{margin-top:8px;background:#f8fafc;border:1px solid #eceff3;border-radius:10px;padding:4px 8px 6px;cursor:default}
+.clh{display:flex;align-items:center;gap:8px;width:100%;font-size:12.5px;color:var(--sub);padding:4px 0;font-weight:600}
+.clbar{flex:1;height:5px;background:#e5e7eb;border-radius:3px;overflow:hidden;max-width:120px}
+.clbar i{display:block;height:100%;background:var(--c)}
+.clarr{margin-left:auto;font-size:10px}
+.cli{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #eef0f3}
+.cli label{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;min-width:0}
+.cli label span{word-break:break-word}
+.cli input{width:18px;height:18px;flex:0 0 18px;accent-color:var(--c)}
+.cli.done label span{text-decoration:line-through;color:#9ca3af}
+.clx{color:#b6bcc6;font-size:17px;padding:0 4px}
+.cladd{display:flex;gap:6px;padding-top:6px;border-top:1px solid #eef0f3}
+.cladd input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13.5px;background:#fff}
+.cladd button{font-size:13px;color:#2563eb;padding:0 6px}
+.mi{display:flex;align-items:center;gap:5px;margin-bottom:5px}
+.mi .mi_done{width:18px;height:18px;flex:0 0 18px}
+.mi .mi_text{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fafafa}
+.mib{background:#f1f5f9;border-radius:6px;width:28px;height:28px;font-size:11px;flex:0 0 28px}
+.mib.x{color:var(--red);font-size:15px}
 .kids{margin-left:26px;border-left:2px solid var(--c,#cbd5e1);padding-left:4px}
 .ord{display:flex;flex-direction:column;gap:2px}
 .ord button{background:#f1f5f9;border-radius:6px;width:30px;height:22px;font-size:11px}
@@ -216,7 +235,7 @@ const LS_STATE='dresdenTodo.state', LS_CACHE='dresdenTodo.cache', LS_KEY='dresde
 
 /* ---------- 状態 ---------- */
 let state = {tabs:{}, tasks:{}, groups:{}, settings:{}};
-let ui = {currentTab:null, filterPerson:'all', filterPlace:'', hideDone:false, reorder:false, dashOpen:true, collapsed:{}};
+let ui = {currentTab:null, filterPerson:'all', filterPlace:'', hideDone:false, reorder:false, dashOpen:true, collapsed:{}, clClosed:{}, clOpen:{}};
 let mode = 'local', dbRef = null, listKey = null;
 
 /* ---------- ユーティリティ ---------- */
@@ -269,6 +288,8 @@ function flattenTab(tabId){
   const out=[]; const walk=(pid,depth)=>childrenOf(pid,tabId).forEach(t=>{out.push({t,depth}); walk(t.id,depth+1);});
   walk(null,0); return out;
 }
+const itemsOf = t => Object.values(t.items||{}).sort(byOrder);
+function itemProgress(t){ const it=itemsOf(t); return {d:it.filter(i=>i.done).length, n:it.length}; }
 function usedPlaces(){ return [...new Set(allTasks().map(t=>t.place).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja')); }
 function normalize(v){
   v = v || {};
@@ -299,8 +320,8 @@ function replaceAll(newState){
   render();
 }
 function saveLocal(){ localStorage.setItem(LS_STATE, JSON.stringify(state)); }
-function saveUI(){ const {reorder, ...rest} = ui; localStorage.setItem(LS_UI, JSON.stringify(rest)); }
-function loadUI(){ try{ Object.assign(ui, JSON.parse(localStorage.getItem(LS_UI)||'{}')); }catch(e){} ui.reorder=false; }
+function saveUI(){ const {reorder, clOpen, ...rest} = ui; localStorage.setItem(LS_UI, JSON.stringify(rest)); }
+function loadUI(){ try{ Object.assign(ui, JSON.parse(localStorage.getItem(LS_UI)||'{}')); }catch(e){} ui.reorder=false; ui.clClosed=ui.clClosed||{}; ui.clOpen={}; }
 
 /* ---------- 初期データ（渡独タスクの雛形） ---------- */
 function seedState(){
@@ -368,6 +389,9 @@ function seedState(){
   task(F,'航空券の手配',{who:['papa'],due:'2026-12-15',place:'会社'});
   task(F,'国際運転免許証の取得',{who:['papa'],due:'2027-01-05',place:'警察署・免許センター',memo:'ドイツ免許への切替条件もあわせて確認。'});
   task(F,'常備薬・歯科治療を済ませる',{who:['papa','mama','daichi','natsume'],due:'2026-12-26',place:'病院'});
+  const carry = task(F,'機内持ち込みの準備',{who:['papa','mama'],due:'2027-01-08'});
+  s.tasks[carry].items = {};
+  ['パスポート（家族全員）','航空券・eチケット控え','滞在許可関連の書類','常備薬','充電器・変換プラグ','子どもの暇つぶしグッズ'].forEach((text,k)=>{ const iid=uid(); s.tasks[carry].items[iid]={id:iid,text,done:false,order:(k+1)*10}; });
   task(F,'現地の住居・到着後の動きを確認',{who:['papa'],due:'2026-12-25',place:'会社'});
   return s;
 }
@@ -376,11 +400,15 @@ function seedState(){
 function render(){
   // 入力中の追加欄を保持
   const inp = $('#newTask'); const keep = inp ? {v:inp.value, f:document.activeElement===inp} : null;
+  const ae = document.activeElement; const keepCl = ae && ae.classList && ae.classList.contains('clin') ? {id:ae.dataset.clfor, v:ae.value} : (clFocus ? {id:clFocus, v:''} : null);
+  clFocus = null;
   const tabs = tabsSorted();
   if(!state.tabs[ui.currentTab]) ui.currentTab = tabs[0]?.id || null;
   renderHeader(); renderDash(); renderFilters(); renderTabs(); renderPanel();
   const inp2 = $('#newTask'); if(keep && inp2){ inp2.value = keep.v; if(keep.f) inp2.focus(); }
+  if(keepCl){ const c = document.querySelector(`#panel .clin[data-clfor="${keepCl.id}"]`); if(c){ c.value = keepCl.v; c.focus({preventScroll:true}); } }
 }
+let clFocus = null;
 function renderHeader(){
   const dep = state.settings?.departure;
   let sub = '';
@@ -428,6 +456,7 @@ function metaHTML(t, opt={}){
   if(kids.length) st.push(`手順 ${kids.filter(k=>k.done).length}/${kids.length}`);
   if(opt.showParent && t.parentId && state.tasks[t.parentId]) st.push(`↳ ${esc(state.tasks[t.parentId].title)}`);
   if(st.length) add('☰', st.join('<span class="sep">・</span>'));
+  if(!opt.showItems){ const ip=itemProgress(t); if(ip.n) add('☑', `チェックリスト ${ip.d}/${ip.n}`); }
   if(t.memo) add('📝', `<span class="memo">${esc(t.memo.split('\n')[0])}</span>`);
   return rows.length ? `<div class="kv">${rows.join('')}</div>` : '';
 }
@@ -442,9 +471,22 @@ function rowHTML(t, opt={}){
       <div class="tmain" data-act="edit">
         <div class="ttitle">${esc(t.title)}${opt.isNext?'<span class="next">次</span>':''}</div>
         ${metaHTML(t,opt)}
+        ${opt.showItems ? checklistHTML(t) : ''}
       </div>
       ${opt.reorder?'<div class="ord"><button data-act="up">▲</button><button data-act="down">▼</button></div>':''}
     </div>${opt.kidsHTML||''}</div>`;
+}
+function checklistHTML(t){
+  const items = itemsOf(t); if(!items.length && !ui.clOpen[t.id]) return '';
+  const {d,n} = itemProgress(t); const closed = !!ui.clClosed[t.id];
+  const pct = n?Math.round(d/n*100):0;
+  return `<div class="cl" data-act="noop">
+    <button class="clh" data-act="cltoggle"><span>☑ チェックリスト</span><span class="clbar"><i style="width:${pct}%"></i></span><span>${d}/${n}</span><span class="clarr">${closed?'▶':'▼'}</span></button>
+    ${closed?'':`${items.map(i=>`<div class="cli ${i.done?'done':''}" data-iid="${i.id}">
+        <label><input type="checkbox" data-act="itoggle" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>
+        <button class="clx" data-act="idel" aria-label="削除">×</button></div>`).join('')}
+      <div class="cladd"><input type="text" class="clin" data-clfor="${t.id}" data-act="noop" placeholder="＋ アイテムを追加" enterkeyhint="done"><button data-act="iadd">追加</button></div>`}
+  </div>`;
 }
 function taskTree(t, siblings){
   if(!visible(t)) return '';
@@ -455,7 +497,7 @@ function taskTree(t, siblings){
   const kidsHTML = kids.length && !collapsed ? `<div class="kids">${kids.map(k=>taskTree(k,kids)).join('')}</div>` : '';
   return rowHTML(t, {tree:true, hasKids:kids.length>0, collapsed, ghost:!matches(t),
     stepNo: isStep ? siblings.indexOf(t)+1 : 0, isNext: isStep && siblings.length>1 && firstUndone===t,
-    reorder: ui.reorder, kidsHTML});
+    reorder: ui.reorder, kidsHTML, showItems:true});
 }
 
 function renderDash(){
@@ -519,7 +561,7 @@ function renderPanel(){
     el.innerHTML = `<div class="panel" style="--c:#1e3a5f">
       <div class="phead"><div class="ptitle">📍 ${esc(ui.filterPlace)} でやること</div><div class="pbtns"><button class="sbtn" data-act="clearplace">✕ 解除</button></div></div>
       <div class="pprog"><div class="bar"><i style="width:${pct}%"></i></div><span>${pct}%（${d}/${all.length}）</span></div>
-      <div class="tlist">${list.map(t=>rowHTML(t,{showTab:true,showParent:true})).join('') || '<div class="empty">該当なし</div>'}</div></div>`;
+      <div class="tlist">${list.map(t=>rowHTML(t,{showTab:true,showParent:true,showItems:true})).join('') || '<div class="empty">該当なし</div>'}</div></div>`;
     return;
   }
   const tb = state.tabs[ui.currentTab];
@@ -547,6 +589,25 @@ function addTask(){
 function toggleDone(id, val){
   const t = state.tasks[id]; if(!t) return;
   commit({['tasks/'+id]: {...t, done:val, doneAt: val?Date.now():null}});
+}
+function addItem(taskId, text){
+  const t = state.tasks[taskId]; text = (text||'').trim(); if(!t || !text) return;
+  const items = itemsOf(t); const iid = uid();
+  const c = document.querySelector(`#panel .clin[data-clfor="${taskId}"]`); if(c) c.value='';
+  clFocus = taskId; delete ui.clClosed[taskId];
+  commit({[`tasks/${taskId}/items/${iid}`]: {id:iid, text, done:false, order: items.length ? Math.max(...items.map(i=>i.order||0))+10 : 10}});
+}
+async function toggleItem(taskId, iid, val){
+  const t = state.tasks[taskId]; const it = t?.items?.[iid]; if(!it) return;
+  commit({[`tasks/${taskId}/items/${iid}`]: {...it, done:val}});
+  const {d,n} = itemProgress(state.tasks[taskId]);
+  if(val && n && d===n && !state.tasks[taskId].done){
+    if(await askConfirm(`「${t.title}」のチェックリストがすべて完了しました。\nタスクも完了にしますか？`,'完了にする')) toggleDone(taskId, true);
+  }
+}
+function deleteItem(taskId, iid){
+  if(!state.tasks[taskId]?.items?.[iid]) return;
+  commit({[`tasks/${taskId}/items/${iid}`]: null});
 }
 function moveTask(id, dir){
   const t = state.tasks[id]; if(!t) return;
@@ -619,6 +680,10 @@ function openTask(id){
       ${groups.map(g=>`<option value="${g.id}" ${t.groupId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">＋ 新しいグループを作る…</option></select>
       <input type="text" id="m_gname" placeholder="新しいグループ名（例：市役所でまとめて）" style="display:none;margin-top:6px">
       <div class="hint">タブをまたいで、順序なしで関連づけます。</div></div>
+    <div class="fld"><span class="lb">チェックリスト（タスクの中の項目）</span>
+      <div id="m_items">${itemsOf(t).map(miRow).join('')}</div>
+      <div class="row2" style="margin-top:6px"><input type="text" id="m_newitem" placeholder="例：牛乳、電池、変換プラグ…" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fafafa"><button class="gbtn" data-act="mi_add">追加</button></div>
+      <div class="hint">「、」で区切ると一度に複数追加できます。<button class="lnk" data-act="mi_cleardone" style="margin-left:6px">完了済みを削除</button></div></div>
     <div class="fld"><label>メモ</label><textarea id="m_memo">${esc(t.memo||'')}</textarea></div>
     <div class="btns"><button class="dbtn" data-act="m_del" data-id="${id}">削除</button><button class="gbtn" data-act="m_addchild" data-id="${id}">＋ 手順を追加</button>
       <span class="grow"></span><button class="pbtn" data-act="m_save" data-id="${id}">保存</button></div>`,
@@ -630,6 +695,17 @@ function openTask(id){
     });
   });
 }
+function miRow(i){
+  return `<div class="mi" data-iid="${i.id}"><input type="checkbox" class="mi_done" ${i.done?'checked':''}>
+    <input type="text" class="mi_text" value="${esc(i.text)}">
+    <button class="mib" data-act="mi_up" aria-label="上へ">▲</button><button class="mib" data-act="mi_down" aria-label="下へ">▼</button><button class="mib x" data-act="mi_del" aria-label="削除">×</button></div>`;
+}
+function miAdd(){
+  const inp = $('#m_newitem'); if(!inp) return;
+  const parts = inp.value.split(/[\n、,，]/).map(x=>x.trim()).filter(Boolean);
+  parts.forEach(text => $('#m_items').insertAdjacentHTML('beforeend', miRow({id:uid(), text, done:false})));
+  inp.value=''; inp.focus();
+}
 function saveTaskFromModal(id){
   const t = state.tasks[id]; if(!t) return closeModal();
   const m = $('#modal'); const v = s => m.querySelector(s).value;
@@ -638,6 +714,11 @@ function saveTaskFromModal(id){
   const nt = {...t, title, done: m.querySelector('#m_done').checked,
     assignees: [...m.querySelectorAll('.pchip.on')].map(b=>b.dataset.p),
     due: v('#m_due'), place: v('#m_place').trim(), memo: v('#m_memo')};
+  const items = {};
+  m.querySelectorAll('#m_items .mi').forEach((r,k)=>{ const text=r.querySelector('.mi_text').value.trim(); if(!text) return;
+    const iid=r.dataset.iid; items[iid]={id:iid, text, done:r.querySelector('.mi_done').checked, order:(k+1)*10}; });
+  if($('#m_newitem').value.trim()){ $('#m_newitem').value.split(/[\n、,，]/).map(x=>x.trim()).filter(Boolean).forEach((text,k)=>{ const iid=uid(); items[iid]={id:iid,text,done:false,order:(Object.keys(items).length+1)*10}; }); }
+  nt.items = Object.keys(items).length ? items : null;
   const rawUrl = v('#m_url').trim();
   if(rawUrl && !safeUrl(rawUrl)){ toast('URLは http:// または https:// で始まるものを入力してください'); return; }
   nt.url = safeUrl(rawUrl);
@@ -827,6 +908,16 @@ document.addEventListener('click', e=>{
     case 'toggle': toggleDone(id, a.checked); break;
     case 'edit': openTask(id); break;
     case 'url': break; // リンクはそのまま新しいタブで開く
+    case 'noop': break;
+    case 'cltoggle': ui.clClosed[id] ? delete ui.clClosed[id] : (ui.clClosed[id]=true); saveUI(); render(); break;
+    case 'itoggle': toggleItem(id, a.closest('[data-iid]').dataset.iid, a.checked); break;
+    case 'idel': deleteItem(id, a.closest('[data-iid]').dataset.iid); break;
+    case 'iadd': { const c=a.parentElement.querySelector('.clin'); addItem(id, c.value); break; }
+    case 'mi_add': miAdd(); break;
+    case 'mi_del': a.closest('.mi').remove(); break;
+    case 'mi_up': { const r=a.closest('.mi'); if(r.previousElementSibling) r.parentElement.insertBefore(r, r.previousElementSibling); break; }
+    case 'mi_down': { const r=a.closest('.mi'); if(r.nextElementSibling) r.parentElement.insertBefore(r.nextElementSibling, r); break; }
+    case 'mi_cleardone': document.querySelectorAll('#m_items .mi').forEach(r=>{ if(r.querySelector('.mi_done').checked) r.remove(); }); break;
     case 'twisty': ui.collapsed[id] ? delete ui.collapsed[id] : (ui.collapsed[id]=true); saveUI(); render(); break;
     case 'up': moveTask(id,-1); break;
     case 'down': moveTask(id,1); break;
@@ -874,6 +965,8 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('keydown', e=>{
   if(e.key==='Enter' && !e.isComposing && e.target.id==='newTask'){ e.preventDefault(); addTask(); }
+  if(e.key==='Enter' && !e.isComposing && e.target.classList?.contains('clin')){ e.preventDefault(); addItem(e.target.dataset.clfor, e.target.value); }
+  if(e.key==='Enter' && !e.isComposing && e.target.id==='m_newitem'){ e.preventDefault(); miAdd(); }
   if(e.key==='Escape' && !$('#dialog').classList.contains('open') && $('#modal').classList.contains('open') && !$('#modal').dataset.locked) closeModal();
 });
 document.addEventListener('change', e=>{
